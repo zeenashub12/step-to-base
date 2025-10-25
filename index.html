@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Connect Wallet Test</title>
+
+    <style>
+        @import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap");
+
+        body {
+            font-family: "Poppins", sans-serif;
+            background: linear-gradient(135deg, #0d0d0d, #1b1b1b, #111133);
+            color: #f0f0f0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding: 40px 20px;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            background: linear-gradient(90deg, #00c6ff, #0072ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+
+        .status {
+            font-weight: 600;
+            margin-bottom: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 10px 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0, 114, 255, 0.3);
+        }
+
+        button {
+            background: linear-gradient(135deg, #0072ff, #00c6ff);
+            color: white;
+            font-weight: 600;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 12px;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 10px rgba(0, 114, 255, 0.4);
+        }
+
+        button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0, 114, 255, 0.5);
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px 40px;
+            margin-top: 20px;
+            width: 100%;
+            max-width: 500px;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.3);
+        }
+
+        input {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            padding: 10px 15px;
+            width: 80%;
+            color: #fff;
+            margin: 10px 0;
+        }
+
+        .log {
+            margin-top: 25px;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 15px;
+            border-radius: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+            text-align: left;
+            font-size: 0.9rem;
+            box-shadow: 0 0 15px rgba(0, 114, 255, 0.2);
+        }
+
+        .connected {
+            color: #00ffb3;
+            font-weight: 600;
+        }
+
+        .disconnected {
+            color: #ff5e5e;
+            font-weight: 600;
+        }
+
+        footer {
+            margin-top: 30px;
+            opacity: 0.7;
+            font-size: 0.85rem;
+        }
+    </style>
+
+</head>
+
+<body>
+    <h2>Steps to Base </h2>
+    <button id="connect">Connect Wallet</button>
+    <div id="status">Status: idle</div>
+
+    <div id="connected">
+        <p>Connected as: <span id="user"></span></p>
+        <input id="greetInput" placeholder="Enter greeting" />
+        <button id="setGreet">Set Greeting</button>
+        <button id="takeStep" style="background-color:#28a745;">Take Step</button>
+        <button id="getProfile" style="background-color:#6f42c1;">Get Profile</button>
+        <p id="profile"></p>
+    </div>
+
+    <pre id="log"></pre>
+
+    <script src="https://cdn.jsdelivr.net/npm/ethers@6.6.2/dist/ethers.umd.min.js"></script>
+
+    <script>
+        console.log("✅ JS Loaded");
+
+        const connectButton = document.getElementById("connect");
+        const connectedDiv = document.getElementById("connected");
+        const userSpan = document.getElementById("user");
+        const greetInput = document.getElementById("greetInput");
+        const setGreetBtn = document.getElementById("setGreet");
+        const takeStepBtn = document.getElementById("takeStep");
+        const getProfileBtn = document.getElementById("getProfile");
+        const profileP = document.getElementById("profile");
+        const log = document.getElementById("log");
+
+        function addLog(msg) {
+            const time = new Date().toLocaleTimeString();
+            log.textContent += `[${time}] ${msg}\n`;
+            log.scrollTop = log.scrollHeight;
+        }
+
+        const contractAddress = "0xff20228a28d1766c0ff8fa69425c5a029a8ff0a4";
+        const contractABI = [
+            { "inputs": [{ "internalType": "string", "name": "_defaultGreeting", "type": "string" }], "stateMutability": "nonpayable", "type": "constructor" },
+            { "anonymous": false, "inputs": [{ "indexed": true, "internalType": "address", "name": "user", "type": "address" }, { "indexed": false, "internalType": "string", "name": "greeting", "type": "string" }], "name": "Greeted", "type": "event" },
+            { "inputs": [{ "internalType": "string", "name": "_greeting", "type": "string" }], "name": "setGreeting", "outputs": [], "stateMutability": "nonpayable", "type": "function" },
+            { "anonymous": false, "inputs": [{ "indexed": true, "internalType": "address", "name": "user", "type": "address" }, { "indexed": false, "internalType": "uint256", "name": "totalSteps", "type": "uint256" }], "name": "StepAdded", "type": "event" },
+            { "inputs": [], "name": "takeStep", "outputs": [], "stateMutability": "nonpayable", "type": "function" },
+            { "inputs": [{ "internalType": "address", "name": "_user", "type": "address" }], "name": "getProfile", "outputs": [{ "internalType": "string", "name": "", "type": "string" }, { "internalType": "uint256", "name": "", "type": "uint256" }], "stateMutability": "view", "type": "function" }
+        ];
+
+        let provider, signer, contract;
+
+        async function connectWallet() {
+            if (!window.ethereum) {
+                alert("⚠️ Please install MetaMask!");
+                return;
+            }
+
+            try {
+                await window.ethereum.request({ method: "eth_requestAccounts" });
+                provider = new ethers.BrowserProvider(window.ethereum);
+                signer = await provider.getSigner();
+                const address = await signer.getAddress();
+
+                const network = await provider.getNetwork();
+                addLog(`Connected to network: ${network.name} (chainId ${network.chainId})`);
+
+                if (network.chainId !== 84532n) {
+                    alert("Please switch MetaMask to Base Sepolia!");
+                    return;
+                }
+
+                connectButton.textContent = "✅ Connected";
+                connectButton.disabled = true;
+                connectButton.style.animation = "none";
+                connectedDiv.style.display = "block";
+                userSpan.textContent = `${address.slice(0, 6)}...${address.slice(-4)}`;
+                connectedDiv.style.animation = "fadeIn 1s ease";
+
+                contract = new ethers.Contract(contractAddress, contractABI, signer);
+                addLog(`Connected to contract: ${await contract.getAddress()}`);
+
+            } catch (err) {
+                console.error(err);
+                alert("❌ Wallet connection failed.");
+                addLog("❌ Wallet connection failed");
+            }
+        }
+
+        connectButton.addEventListener("click", connectWallet);
+
+        setGreetBtn.addEventListener("click", async () => {
+            if (!contract) return alert("⚠️ Connect your wallet first!");
+            const greeting = greetInput.value.trim();
+            if (!greeting) return alert("Please enter a greeting!");
+            try {
+                const tx = await contract.setGreeting(greeting);
+                addLog(`Sending setGreeting("${greeting}")...`);
+                await tx.wait();
+                addLog("✅ Greeting updated!");
+                alert("✅ Greeting updated!");
+            } catch (err) {
+                console.error(err);
+                addLog("❌ Failed to set greeting");
+            }
+        });
+
+        takeStepBtn.addEventListener("click", async () => {
+            if (!contract) return alert("⚠️ Connect your wallet first!");
+            try {
+                const tx = await contract.takeStep();
+                addLog("👣 Sending takeStep()...");
+                await tx.wait();
+                addLog("✅ Step added!");
+                alert("👣 Step added!");
+            } catch (err) {
+                console.error(err);
+                addLog("❌ Failed to add step");
+            }
+        });
+
+        getProfileBtn.addEventListener("click", async () => {
+            if (!contract) return alert("⚠️ Connect your wallet first!");
+            try {
+                const address = await signer.getAddress();
+                addLog(`Fetching profile for ${address}...`);
+                const [greeting, totalSteps] = await contract.getProfile(address);
+                profileP.textContent = `Greeting: ${greeting} | Steps: ${totalSteps}`;
+                profileP.style.animation = "fadeIn 0.6s ease";
+                addLog(`📋 Profile fetched -> Greeting: ${greeting}, Steps: ${totalSteps}`);
+            } catch (err) {
+                console.error(err);
+                addLog("❌ Failed to fetch profile");
+            }
+        });
+    </script>
+</body>
+
+</html>
